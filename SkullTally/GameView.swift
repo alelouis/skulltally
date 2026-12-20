@@ -32,14 +32,19 @@ struct GameView: View {
         }
         .subtitle(subtitle)
         .toolbar {
-            if !game.isFinished {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Quitter", role: .destructive) { confirmingQuit = true }
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Tableau des scores", systemImage: "tablecells") { sheet = .table }
                     .disabled(!game.rounds.contains(where: \.isComplete))
+            }
+            // a rare, destructive action: tucked in a menu rather than in plain sight
+            if !game.isFinished {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Plus d'actions", systemImage: "ellipsis") {
+                        Button("Abandonner la partie", systemImage: "trash", role: .destructive) {
+                            confirmingQuit = true
+                        }
+                    }
+                }
             }
         }
         .confirmationDialog("Abandonner la partie ?", isPresented: $confirmingQuit, titleVisibility: .visible) {
@@ -146,24 +151,13 @@ private struct RoundInProgressView: View {
     }
 }
 
-/// Totals, best first.
+/// Totals, best first; equal totals share a place.
 struct StandingsSection: View {
     let game: Game
 
     var body: some View {
         Section("Classement") {
-            ForEach(Array(game.standings.enumerated()), id: \.element.player.id) { index, row in
-                HStack {
-                    Text("\(index + 1)")
-                        .font(.headline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24)
-                    Text(row.player.name)
-                    Spacer()
-                    Text("\(row.total)")
-                        .font(.headline.monospacedDigit())
-                }
-            }
+            ForEach(game.rankedStandings, id: \.player.id) { StandingRow(standing: $0) }
         }
     }
 }

@@ -135,6 +135,17 @@ public struct Game: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
+    /// Standings with each player's place: equal totals share a place, and the next place
+    /// skips accordingly (1, 2, 2, 4).
+    public var rankedStandings: [Standing] {
+        var result: [Standing] = []
+        for (index, row) in standings.enumerated() {
+            let rank = if let previous = result.last, previous.total == row.total { previous.rank } else { index + 1 }
+            result.append(Standing(rank: rank, player: row.player, total: row.total))
+        }
+        return result
+    }
+
     /// Players with their totals, best first. Ties keep seating order.
     public var standings: [(player: Player, total: Int)] {
         players.enumerated()
@@ -142,4 +153,11 @@ public struct Game: Codable, Hashable, Identifiable, Sendable {
             .sorted { $0.total != $1.total ? $0.total > $1.total : $0.index < $1.index }
             .map { ($0.player, $0.total) }
     }
+}
+
+/// A player's place in the standings.
+public struct Standing: Hashable, Sendable {
+    public let rank: Int
+    public let player: Player
+    public let total: Int
 }

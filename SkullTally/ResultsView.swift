@@ -130,17 +130,19 @@ private struct PlayerResultSection: View {
             }
             .padding(.vertical, 4)
 
+            // a missed bid earns no bonus: only the Rascal wager still counts (it's lost)
             FlowLayout(spacing: 8) {
-                counter("14 couleur", \.bonuses.colored14s, max: 3, points: 10)
-                toggle("14 noir", \.bonuses.black14, points: 20)
-                counter("Sirène prise par pirate", \.bonuses.mermaidsByPirate, max: 2, points: 20)
-                counter("Pirate pris par Skull King", \.bonuses.piratesBySkullKing, max: 5, points: 30)
-                toggle("Skull King pris par sirène", \.bonuses.skullKingByMermaid, points: 40)
-                counter("Butin", \.bonuses.lootAlliances, max: 2, points: 20)
+                if entry.madeBid == true {
+                    counter("14 couleur", \.bonuses.colored14s, max: 3, points: 10)
+                    toggle("14 noir", \.bonuses.black14, points: 20)
+                    counter("Sirène prise par pirate", \.bonuses.mermaidsByPirate, max: 2, points: 20)
+                    counter("Pirate pris par Skull King", \.bonuses.piratesBySkullKing, max: 5, points: 30)
+                    toggle("Skull King pris par sirène", \.bonuses.skullKingByMermaid, points: 40)
+                    counter("Butin", \.bonuses.lootAlliances, max: 2, points: 20)
+                }
                 rascal
             }
             .padding(.vertical, 6)
-            .opacity(entry.madeBid == true ? 1 : 0.45)
         } header: {
             HStack(alignment: .firstTextBaseline) {
                 Text(name).font(.headline).foregroundStyle(.primary)
@@ -153,8 +155,10 @@ private struct PlayerResultSection: View {
             }
             .textCase(nil)
         } footer: {
-            if entry.madeBid == false, entry.bonuses != .none || entry.rascal != .none {
-                Text("Pari raté : les bonus ne comptent pas.")
+            if entry.madeBid == false {
+                Text(entry.rascal == .none
+                     ? "Pari raté : pas de bonus."
+                     : "Pari raté : pas de bonus, et la mise du Rascal est perdue.")
             }
         }
     }
@@ -171,14 +175,16 @@ private struct PlayerResultSection: View {
         case 1: "\(title) +\(points)"
         default: "\(title) ×\(count) +\(count * points)"
         }
-        return CycleChip(label: label, isOn: count > 0) {
+        return CycleChip(label: label, isOn: count > 0,
+                         hint: "Touchez pour en ajouter un. Revient à zéro après \(max).") {
             entry[keyPath: path] = count >= max ? 0 : count + 1
         }
     }
 
     private func toggle(_ title: String, _ path: WritableKeyPath<PlayerRound, Bool>, points: Int) -> CycleChip {
         let isOn = entry[keyPath: path]
-        return CycleChip(label: isOn ? "\(title) +\(points)" : title, isOn: isOn) {
+        return CycleChip(label: isOn ? "\(title) +\(points)" : title, isOn: isOn,
+                         hint: "Touchez pour cocher ou décocher.") {
             entry[keyPath: path].toggle()
         }
     }
@@ -186,7 +192,8 @@ private struct PlayerResultSection: View {
     private var rascal: CycleChip {
         let wager = entry.rascal
         return CycleChip(label: wager == .none ? "Pari du Rascal" : "Rascal ±\(wager.rawValue)",
-                         isOn: wager != .none) {
+                         isOn: wager != .none,
+                         hint: "Touchez pour changer la mise : 0, 10 ou 20.") {
             let all = RascalWager.allCases
             entry.rascal = all[(all.firstIndex(of: wager)! + 1) % all.count]
         }

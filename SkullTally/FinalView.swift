@@ -1,7 +1,8 @@
 import SkullTallyCore
 import SwiftUI
 
-/// After round 10: podium for the top three, confetti, then everyone's total.
+/// After round 10: podium for places 1 to 3, confetti, then everyone else.
+/// Players with equal totals share a place: they stand on the same step.
 /// With Reduce Motion on, the podium is shown already risen and there's no confetti.
 struct FinalView: View {
     let game: Game
@@ -12,28 +13,20 @@ struct FinalView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let standings = game.rankedStandings
+        let others = standings.filter { $0.rank > 3 }
         List {
             Section {
-                Podium(standings: Array(game.standings.prefix(3)), risen: risen)
+                Podium(standings: standings.filter { $0.rank <= 3 }, risen: risen)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
 
-            if game.players.count > 3 {
+            if !others.isEmpty {
                 Section("Les autres") {
-                    ForEach(Array(game.standings.enumerated().dropFirst(3)), id: \.element.player.id) { index, row in
-                        HStack {
-                            Text("\(index + 1)")
-                                .font(.headline.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24)
-                            Text(row.player.name)
-                            Spacer()
-                            Text("\(row.total)").font(.headline.monospacedDigit())
-                        }
-                    }
+                    ForEach(others, id: \.player.id) { StandingRow(standing: $0) }
                 }
             }
 
@@ -58,55 +51,89 @@ struct FinalView: View {
     }
 }
 
-/// 2nd, 1st, 3rd side by side, steps rising from the floor.
+/// Steps for places 2, 1 and 3 (those that exist), side by side, rising from the floor.
 private struct Podium: View {
-    let standings: [(player: Player, total: Int)]
+    let standings: [Standing]
     let risen: Bool
 
-    private static let heights: [CGFloat] = [150, 110, 80]
-    private static let colors: [Color] = [.yellow, Color(white: 0.75), .orange]
-
     var body: some View {
+        let places = Dictionary(grouping: standings, by: \.rank)
         HStack(alignment: .bottom, spacing: 10) {
-            ForEach([1, 0, 2].filter { $0 < standings.count }, id: \.self) { place in
-                step(place: place)
+            ForEach([2, 1, 3].filter { places[$0] != nil }, id: \.self) { rank in
+                PodiumStep(rank: rank, standings: places[rank]!, risen: risen)
             }
         }
         .padding(.horizontal)
     }
+}
 
-    private func step(place: Int) -> some View {
-        let row = standings[place]
-        return VStack(spacing: 6) {
-            if place == 0 {
+private struct PodiumStep: View {
+    let rank: Int
+    let standings: [Standing]
+    let risen: Bool
+
+    private var height: CGFloat { [1: 150, 2: 110, 3: 80][rank] ?? 80 }
+    private var color: Color { [1: Color.yellow, 2: Color(white: 0.72), 3: Color.orange][rank] ?? .orange }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if rank == 1 {
                 Image(systemName: "crown.fill")
                     .font(.system(size: 34))
                     .foregroundStyle(.yellow)
                     .scaleEffect(risen ? 1 : 0.2)
                     .opacity(risen ? 1 : 0)
             }
-            Text(row.player.name)
-                .font(place == 0 ? .title2.bold() : .headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text("\(row.total)")
+            ForEach(standings, id: \.player.id) { standing in
+                Text(standing.player.name)
+                    .font(rank == 1 ? .title2.bold() : .headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            Text(standings.count > 1 ? "\(standings[0].total) · ex æquo" : "\(standings[0].total)")
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             RoundedRectangle(cornerRadius: 12)
-                .fill(Self.colors[place].gradient)
-                .frame(height: risen ? Self.heights[place] : 8)
+                .fill(color.gradient)
+                .frame(height: risen ? height : 8)
                 .overlay(alignment: .top) {
-                    Text("\(place + 1)")
+                    Text("\(rank)")
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
-                        .shadow(radius: 2)
+                        .shadow(color: .black.opacity(0.35), radius: 2)
                         .padding(.top, 8)
                         .opacity(risen ? 1 : 0)
                 }
         }
         .frame(maxWidth: 110)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        let names = ListFormatter.localizedString(byJoining: standings.map(\.player.name))
+        let place = rank == 1 ? "1re place" : "\(rank)e place"
+        return "\(place)\(standings.count > 1 ? " ex æquo" : "") : \(names), \(standings[0].total) points"
+    }
+}
+
+/// One line of the standings: place (shared by ties), name, total.
+struct StandingRow: View {
+    let standing: Standing
+
+    var body: some View {
+        HStack {
+            Text("\(standing.rank)")
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 24)
+            Text(standing.player.name)
+            Spacer()
+            Text("\(standing.total)").font(.headline.monospacedDigit())
+        }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(place + 1)ᵉ : \(row.player.name), \(row.total) points")
     }
 }
 

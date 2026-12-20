@@ -67,6 +67,26 @@ struct GameTests {
         #expect(game.standings.map(\.player.name) == ["Bart", "Anne", "Cleo"])
     }
 
+    @Test("Equal totals share a place, the next place skips")
+    func rankedStandings() {
+        let dan = Player(name: "Dan")
+        let game = Game(players: [anne, bart, cleo, dan], rounds: [
+            Round(number: 2, entries: [
+                anne.id: PlayerRound(bid: 2, tricks: 2),  // +40
+                bart.id: PlayerRound(bid: 0, tricks: 0),  // +20
+                cleo.id: PlayerRound(bid: 0, tricks: 0),  // +20
+                dan.id: PlayerRound(bid: 1, tricks: 0),   // −10
+            ]),
+        ])
+        #expect(game.rankedStandings.map(\.rank) == [1, 2, 2, 4])
+        #expect(game.rankedStandings.map(\.player.name) == ["Anne", "Bart", "Cleo", "Dan"])
+    }
+
+    @Test("Everyone tied shares first place")
+    func allTied() {
+        #expect(Game(players: [anne, bart, cleo]).rankedStandings.map(\.rank) == [1, 1, 1])
+    }
+
     @Test("Next round advances only on completed rounds")
     func nextRound() {
         var game = sampleGame()

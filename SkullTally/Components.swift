@@ -18,7 +18,7 @@ struct StepButton: View {
     }
 }
 
-/// A − value + control.
+/// A − value + control. For VoiceOver it's a single adjustable element: swipe up or down.
 struct Stepper52: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
@@ -32,12 +32,21 @@ struct Stepper52: View {
                 .font(.largeTitle.bold().monospacedDigit())
                 .frame(minWidth: 44)
                 .contentTransition(.numericText(value: Double(value)))
-                .accessibilityLabel("\(accessibilityName) : \(value)")
             StepButton(systemImage: "plus", label: "Plus") { value += 1 }
                 .disabled(value >= range.upperBound)
         }
         .animation(.snappy, value: value)
         .sensoryFeedback(.selection, trigger: value)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityName)
+        .accessibilityValue("\(value)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: if value < range.upperBound { value += 1 }
+            case .decrement: if value > range.lowerBound { value -= 1 }
+            @unknown default: break
+            }
+        }
     }
 }
 
@@ -46,6 +55,7 @@ struct Stepper52: View {
 struct CycleChip: View {
     let label: String
     let isOn: Bool
+    var hint: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -64,6 +74,7 @@ struct CycleChip: View {
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(hint ?? "")
     }
 }
 
@@ -95,15 +106,33 @@ struct ConfirmBar<Status: View>: View {
     }
 }
 
-/// Points with their sign, green when positive, red when negative.
+/// Points with their sign (a real minus, −10), green when positive, red when negative.
 struct PointsText: View {
     let points: Int
 
     var body: some View {
-        Text(points, format: .number.sign(strategy: .always(includingZero: false)))
+        Text(points > 0 ? "+\(points)" : points < 0 ? "\u{2212}\(-points)" : "0")
             .monospacedDigit()
-            .foregroundStyle(points > 0 ? Color.green : points < 0 ? Color.red : Color.secondary)
+            .foregroundStyle(points > 0 ? Color.gain : points < 0 ? Color.loss : Color.secondary)
+            .accessibilityLabel("\(points) points")
     }
+}
+
+extension Color {
+    /// Green for points won: darker than the system green on light backgrounds, where
+    /// the system green is too pale for text; the system green on dark ones.
+    static let gain = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? .systemGreen
+            : UIColor(red: 0.11, green: 0.52, blue: 0.20, alpha: 1)
+    })
+
+    /// Red for points lost, slightly darker than the system red on light backgrounds.
+    static let loss = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? .systemRed
+            : UIColor(red: 0.80, green: 0.13, blue: 0.13, alpha: 1)
+    })
 }
 
 /// Lays its children out left to right, wrapping onto new lines.
