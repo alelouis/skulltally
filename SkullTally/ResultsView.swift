@@ -104,6 +104,29 @@ private struct TrickCount: View {
     }
 }
 
+/// Tricks taken / tricks bid, green with a check when they match, red otherwise.
+private struct BidTally: View {
+    let tricks: Int
+    let bid: Int
+
+    var body: some View {
+        let made = tricks == bid
+        Label {
+            Text("\(tricks) / \(bid)")
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.snappy, value: tricks)
+        } icon: {
+            Image(systemName: made ? "checkmark.circle.fill" : "xmark.circle.fill")
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(made ? Color.gain : Color.loss)
+        .labelStyle(.titleAndIcon)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(tricks) pli\(tricks > 1 ? "s" : "") réalisé\(tricks > 1 ? "s" : "") sur \(bid) annoncé\(bid > 1 ? "s" : "")")
+    }
+}
+
 private struct PlayerResultSection: View {
     let name: String
     let roundNumber: Int
@@ -146,7 +169,7 @@ private struct PlayerResultSection: View {
         } header: {
             HStack(alignment: .firstTextBaseline) {
                 Text(name).font(.headline).foregroundStyle(.primary)
-                Text("pari \(entry.bid)")
+                BidTally(tricks: entry.tricks ?? 0, bid: entry.bid)
                 Spacer()
                 PointsText(points: entry.score(roundNumber: roundNumber) ?? 0)
                     .font(.title3.bold())
