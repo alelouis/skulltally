@@ -79,3 +79,7 @@ La logique de jeu vit dans un package Swift séparé, testable directement sur l
 ```bash
 cd Core && swift test
 ```
+
+## Licence
+
+Distribué sous licence MIT : voir [LICENSE](LICENSE).
