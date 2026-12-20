@@ -1,0 +1,45 @@
+# Xcode project description. Generate SkullTally.xcodeproj with:
+#   xcodegen
+# (the .xcodeproj is generated: edit this file, not the project, then re-run xcodegen)
+name: SkullTally
+options:
+  bundleIdPrefix: com.alelouis
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: QJ8ZAH4B97 # Personal Team (free Apple ID)
+packages:
+  SkullTallyCore:
+    path: Core
+targets:
+  SkullTally:
+    type: application
+    platform: iOS
+    sources:
+      - path: SkullTally
+    dependencies:
+      - package: SkullTallyCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.alelouis.skulltally
+        PRODUCT_NAME: Skull Tally
+        PRODUCT_MODULE_NAME: SkullTally
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Skull Tally
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.1.0
+schemes:
+  SkullTally:
+    build:
+      targets:
+        SkullTally: all
+    test:
+      targets:
+        - package: SkullTallyCore/SkullTallyCoreTests

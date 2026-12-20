@@ -1,0 +1,115 @@
+import Foundation
+import Testing
+@testable import SkullTallyCore
+
+@Suite("Game")
+struct GameTests {
+    let anne = Player(name: "Anne")
+    let bart = Player(name: "Bart")
+    let cleo = Player(name: "Cleo")
+
+    /// Three rounds of a three-player game, scored by hand:
+    ///
+    ///          round 1        round 2                    round 3                       total
+    ///   Anne   bid 1, took 1  bid 0, took 0              bid 2, took 2, SK took 1 pirate
+    ///          +20            +20                        +40 +30 = +70                  110
+    ///   Bart   bid 0, took 0  bid 1, took 2              bid 1, took 0, Rascal 10
+    ///          +10            −10                        −10 −10 = −20                  −20
+    ///   Cleo   bid 0, took 0  bid 1, took 0              bid 0, took 1
+    ///          +10            −10                        −30                            −30
+    ///
+    /// Round 2 has 2 tricks (Bart took both); round 3 has 3 (Anne 2, Cleo 1).
+    func sampleGame() -> Game {
+        Game(players: [anne, bart, cleo], rounds: [
+            Round(number: 1, entries: [
+                anne.id: PlayerRound(bid: 1, tricks: 1),
+                bart.id: PlayerRound(bid: 0, tricks: 0),
+                cleo.id: PlayerRound(bid: 0, tricks: 0),
+            ]),
+            Round(number: 2, entries: [
+                anne.id: PlayerRound(bid: 0, tricks: 0),
+                bart.id: PlayerRound(bid: 1, tricks: 2),
+                cleo.id: PlayerRound(bid: 1, tricks: 0),
+            ]),
+            Round(number: 3, entries: [
+                anne.id: PlayerRound(bid: 2, tricks: 2, bonuses: Bonuses(piratesBySkullKing: 1)),
+                bart.id: PlayerRound(bid: 1, tricks: 0, rascal: .ten),
+                cleo.id: PlayerRound(bid: 0, tricks: 1),
+            ]),
+        ])
+    }
+
+    @Test("Totals match the hand-scored rounds")
+    func totals() {
+        let game = sampleGame()
+        #expect(game.total(for: anne.id) == 110)
+        #expect(game.total(for: bart.id) == -20)
+        #expect(game.total(for: cleo.id) == -30)
+        #expect(game.runningTotals(for: anne.id) == [20, 40, 110])
+        #expect(game.runningTotals(for: bart.id) == [10, 0, -20])
+    }
+
+    @Test("Standings put the leader first")
+    func standings() {
+        #expect(sampleGame().standings.map(\.player.name) == ["Anne", "Bart", "Cleo"])
+    }
+
+    @Test("Ties keep seating order")
+    func tiesKeepSeatingOrder() {
+        // both make a 1-trick bid in round 1 (+20 each); Cleo misses
+        let game = Game(players: [bart, anne, cleo], rounds: [
+            Round(number: 1, entries: [
+                bart.id: PlayerRound(bid: 1, tricks: 1),
+                anne.id: PlayerRound(bid: 1, tricks: 1),
+                cleo.id: PlayerRound(bid: 1, tricks: 0),
+            ]),
+        ])
+        #expect(game.standings.map(\.player.name) == ["Bart", "Anne", "Cleo"])
+    }
+
+    @Test("Next round advances only on completed rounds")
+    func nextRound() {
+        var game = sampleGame()
+        #expect(game.nextRoundNumber == 4)
+        game.rounds.append(Round(number: 4, entries: [anne.id: PlayerRound(bid: 2)]))
+        #expect(game.nextRoundNumber == 4)
+        #expect(game.total(for: anne.id) == 110)  // a round in progress adds nothing
+        #expect(!game.isFinished)
+    }
+
+    @Test("Game finishes after ten rounds")
+    func finishes() {
+        let rounds = (1...10).map { n in
+            Round(number: n, entries: [anne.id: PlayerRound(bid: n, tricks: n)])
+        }
+        let game = Game(players: [anne], rounds: rounds)
+        #expect(game.isFinished)
+        #expect(game.total(for: anne.id) == 20 * (1...10).reduce(0, +))  // 1100
+    }
+
+    @Test("Trick total must match the round, minus Kraken tricks")
+    func trickTotal() {
+        var round = Round(number: 3, entries: [
+            anne.id: PlayerRound(bid: 1, tricks: 1),
+            bart.id: PlayerRound(bid: 1, tricks: 1),
+        ])
+        #expect(round.issues == [.trickTotal(taken: 2, expected: 3)])
+        round.krakenTricks = 1
+        #expect(round.issues.isEmpty)
+    }
+
+    @Test("Bids and tricks outside the round are flagged")
+    func outOfRange() {
+        let round = Round(number: 2, entries: [anne.id: PlayerRound(bid: 3, tricks: 2)])
+        #expect(round.issues.contains(.bidOutOfRange(anne.id)))
+        #expect(!round.issues.contains(.tricksOutOfRange(anne.id)))
+    }
+
+    @Test("Game survives a save and reload")
+    func codable() throws {
+        let game = sampleGame()
+        let data = try JSONEncoder().encode(game)
+        let decoded = try JSONDecoder().decode(Game.self, from: data)
+        #expect(decoded == game)
+    }
+}
