@@ -4,6 +4,12 @@ Application iPhone (SwiftUI, iOS 17+) pour tenir les scores d'une partie de **Sk
 
 > Application non officielle, faite pour un usage personnel. Elle n'est pas affiliée à l'éditeur du jeu.
 
+<p align="center">
+  <img src="docs/manche.png" alt="Écran d'une manche : paris des joueurs et classement" width="300">
+  &nbsp;&nbsp;
+  <img src="docs/tableau-des-scores.png" alt="Tableau des scores manche par manche" width="300">
+</p>
+
 ## Fonctionnalités
 
 - **Nouvelle partie** : saisie des joueurs (avec détection des noms en double), couleur par siège, donneur qui tourne à chaque manche.
