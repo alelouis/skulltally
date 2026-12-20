@@ -7,6 +7,7 @@ import SwiftUI
 struct FinalView: View {
     let game: Game
     let onShowTable: () -> Void
+    let onRematch: () -> Void
     let onNewGame: () -> Void
 
     @State private var risen = false
@@ -31,8 +32,20 @@ struct FinalView: View {
             }
 
             Section {
+                Button(action: onRematch) {
+                    Text("Rejouer avec les mêmes joueurs")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+
+            Section {
                 Button("Voir le tableau des scores", systemImage: "tablecells", action: onShowTable)
-                Button("Nouvelle partie", systemImage: "arrow.counterclockwise", action: onNewGame)
+                Button("Nouvelle partie, autres joueurs", systemImage: "person.badge.plus", action: onNewGame)
             }
         }
         .overlay {

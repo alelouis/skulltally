@@ -45,9 +45,22 @@ final class GameStore {
         save()
     }
 
+    /// A new game with the same players in the same seats; the finished one stays saved.
+    func rematch() {
+        game = game?.rematch()
+        save()
+    }
+
     /// Leaves a finished game: it stays saved.
     func close() {
         game = nil
+    }
+
+    /// The players of the most recently played game, in their seats, to start the next one.
+    var lastPlayerNames: [String] {
+        var descriptor = FetchDescriptor<SavedGame>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first?.playerNames ?? []
     }
 
     /// Abandons the game being played: it's deleted.

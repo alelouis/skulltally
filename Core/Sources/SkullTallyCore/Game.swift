@@ -83,6 +83,17 @@ public struct Game: Codable, Hashable, Identifiable, Sendable {
 
     public var isFinished: Bool { nextRoundNumber == nil }
 
+    /// Who deals a round: the first player deals round 1, then the deal passes along the table.
+    public func dealer(forRound number: Int) -> Player? {
+        guard !players.isEmpty, number >= 1 else { return nil }
+        return players[(number - 1) % players.count]
+    }
+
+    /// A new game with the same players in the same seats.
+    public func rematch() -> Game {
+        Game(players: players.map { Player(name: $0.name) })
+    }
+
     /// The round whose bids are in but whose tricks aren't, if any.
     public var currentRound: Round? {
         guard let last = rounds.last, !last.isComplete else { return nil }

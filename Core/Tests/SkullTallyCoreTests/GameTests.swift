@@ -87,6 +87,23 @@ struct GameTests {
         #expect(Game(players: [anne, bart, cleo]).rankedStandings.map(\.rank) == [1, 1, 1])
     }
 
+    @Test("The deal passes along the table")
+    func dealer() {
+        let game = Game(players: [anne, bart, cleo])
+        #expect((1...7).map { game.dealer(forRound: $0)?.name } == ["Anne", "Bart", "Cleo", "Anne", "Bart", "Cleo", "Anne"])
+        #expect(game.dealer(forRound: 0) == nil)
+        #expect(Game(players: []).dealer(forRound: 1) == nil)
+    }
+
+    @Test("A rematch keeps the seats and starts from scratch")
+    func rematch() {
+        let old = sampleGame()
+        let new = old.rematch()
+        #expect(new.players.map(\.name) == ["Anne", "Bart", "Cleo"])
+        #expect(new.id != old.id)
+        #expect(new.rounds.isEmpty)
+    }
+
     @Test("Next round advances only on completed rounds")
     func nextRound() {
         var game = sampleGame()

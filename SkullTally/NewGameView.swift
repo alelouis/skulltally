@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Players, in seating order, before the first round.
+/// Players, in seating order, before the first round. The first player deals round 1.
+/// The last game's players can be taken back in one tap; the same name can't be entered twice.
 struct NewGameView: View {
+    let lastPlayers: [String]
     let onStart: ([String]) -> Void
 
     @State private var names: [String] = []
@@ -13,14 +15,39 @@ struct NewGameView: View {
 
     var body: some View {
         List {
+            if names.isEmpty, GameStore.playerRange.contains(lastPlayers.count) {
+                Section("Dernière partie") {
+                    Button {
+                        names = lastPlayers
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Reprendre les mêmes joueurs")
+                                Text(lastPlayers.formatted(.list(type: .and)))
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "person.3.fill")
+                        }
+                    }
+                }
+            }
+
             Section {
                 ForEach(Array(names.enumerated()), id: \.offset) { index, name in
                     HStack {
                         Text("\(index + 1)")
                             .font(.headline.monospacedDigit())
                             .foregroundStyle(.secondary)
-                            .frame(width: 24)
+                            .frame(minWidth: 24)
                         Text(name)
+                        if index == 0 {
+                            Spacer()
+                            Text("distribue en premier")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .onDelete { names.remove(atOffsets: $0) }
@@ -37,47 +64,51 @@ struct NewGameView: View {
                         Button("Ajouter", systemImage: "plus.circle.fill", action: add)
                             .labelStyle(.iconOnly)
                             .font(.title2)
-                            .disabled(trimmedDraft.isEmpty)
+                            .disabled(!canAdd)
                     }
                 }
             } header: {
                 Text("Joueurs, dans l'ordre de jeu")
             } footer: {
-                Text("De 2 à 8 joueurs. Glissez pour supprimer, maintenez pour réordonner.")
+                Text("De 2 à 8 joueurs. Le premier distribue la première manche, puis la donne passe au suivant. Glissez pour supprimer, maintenez pour réordonner.")
             }
-
-            Section {
-                Button {
-                    onStart(names)
-                } label: {
-                    Text("Commencer la partie")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            // the duplicate warning sits in the bar: it rides above the keyboard, so it's always seen
+            ConfirmBar(title: "Commencer la partie", isEnabled: canStart, action: { onStart(names) }) {
+                if isDuplicate {
+                    Label("« \(cleanedDraft) » est déjà à la table.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.loss)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!canStart)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
             }
         }
         .navigationTitle("Nouvelle partie")
         .toolbar { EditButton().disabled(names.isEmpty) }
-        .onAppear { draftFocused = true }
+        .onAppear { draftFocused = lastPlayers.isEmpty }
     }
 
-    private var trimmedDraft: String {
-        draft.trimmingCharacters(in: .whitespaces)
+    /// The draft on one line, without surrounding spaces.
+    private var cleanedDraft: String {
+        draft.components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
     }
+
+    /// Same name, ignoring case and accents: « cleo » is « Cléo ».
+    private var isDuplicate: Bool {
+        names.contains { $0.compare(cleanedDraft, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+    }
+
+    private var canAdd: Bool { !cleanedDraft.isEmpty && !isDuplicate && !isFull }
 
     private func add() {
-        guard !trimmedDraft.isEmpty, !isFull else { return }
-        names.append(trimmedDraft)
+        guard canAdd else { return }
+        names.append(cleanedDraft)
         draft = ""
         draftFocused = true
     }
 }
 
 #Preview {
-    NavigationStack { NewGameView { _ in } }
+    NavigationStack { NewGameView(lastPlayers: ["Anne", "Bart", "Cléo"]) { _ in } }
 }

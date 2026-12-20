@@ -22,11 +22,13 @@ struct GameView: View {
                                     onEnterResults: { sheet = .results })
                     .navigationTitle("Manche \(round.number)")
             } else if let number = game.nextRoundNumber {
-                BidsView(players: game.players, roundNumber: number) { store.setBids($0) }
+                BidsView(players: game.players, roundNumber: number,
+                         dealer: game.dealer(forRound: number)?.id) { store.setBids($0) }
                     .id(number)
                     .navigationTitle("Manche \(number)")
             } else {
-                FinalView(game: game, onShowTable: { sheet = .table }, onNewGame: store.close)
+                FinalView(game: game, onShowTable: { sheet = .table }, onRematch: store.rematch,
+                          onNewGame: store.close)
                     .navigationTitle("Partie terminée")
             }
         }
@@ -65,6 +67,7 @@ struct GameView: View {
         case .editBids:
             if let round = game.currentRound {
                 BidsView(players: game.players, roundNumber: round.number,
+                         dealer: game.dealer(forRound: round.number)?.id,
                          initialBids: round.entries.mapValues(\.bid),
                          onConfirm: {
                              store.setBids($0)
@@ -101,7 +104,9 @@ struct GameView: View {
         guard let number = game.currentRound?.number ?? game.nextRoundNumber else {
             return "\(game.players.count) joueurs · \(Game.roundCount) manches"
         }
-        return "\(number) carte\(number > 1 ? "s" : "") chacun · sur \(Game.roundCount) manches"
+        let cards = "\(number) carte\(number > 1 ? "s" : "") chacun"
+        guard let dealer = game.dealer(forRound: number) else { return cards }
+        return "\(cards) · \(dealer.name) distribue"
     }
 }
 

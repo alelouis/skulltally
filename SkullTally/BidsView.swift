@@ -7,6 +7,8 @@ import SwiftUI
 struct BidsView: View {
     let players: [Player]
     let roundNumber: Int
+    /// Who deals this round, marked in the list.
+    let dealer: Player.ID?
     let onConfirm: ([Player.ID: Int]) -> Void
     let onCancel: (() -> Void)?
 
@@ -14,10 +16,11 @@ struct BidsView: View {
     @State private var bids: [Player.ID: Int]
     @State private var confirmingDiscard = false
 
-    init(players: [Player], roundNumber: Int, initialBids: [Player.ID: Int] = [:],
+    init(players: [Player], roundNumber: Int, dealer: Player.ID? = nil, initialBids: [Player.ID: Int] = [:],
          onConfirm: @escaping ([Player.ID: Int]) -> Void, onCancel: (() -> Void)? = nil) {
         self.players = players
         self.roundNumber = roundNumber
+        self.dealer = dealer
         self.onConfirm = onConfirm
         self.onCancel = onCancel
         self.initialBids = initialBids
@@ -34,7 +37,8 @@ struct BidsView: View {
         List {
             Section("Paris") {
                 ForEach(players) { player in
-                    BidRow(name: player.name, bid: binding(for: player.id), maxBid: roundNumber)
+                    BidRow(name: player.name, isDealer: player.id == dealer,
+                           bid: binding(for: player.id), maxBid: roundNumber)
                 }
             }
         }
@@ -68,15 +72,25 @@ struct BidsView: View {
 
 private struct BidRow: View {
     let name: String
+    let isDealer: Bool
     @Binding var bid: Int
     let maxBid: Int
 
     var body: some View {
         HStack(spacing: 16) {
-            Text(name)
-                .font(.title3)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .font(.title3)
+                    .lineLimit(1)
+                if isDealer {
+                    Text("\(Image(systemName: "rectangle.stack.fill")) distribue")
+                        .font(.caption)
+                        .foregroundStyle(.tint)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Stepper52(value: $bid, range: 0...maxBid, accessibilityName: "Pari de \(name)")
         }
         .padding(.vertical, 4)
