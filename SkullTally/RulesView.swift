@@ -16,9 +16,10 @@ struct RulesView: View {
                 rule("Couleurs", "Jaune, violet et vert, de 1 à 14 : la plus forte carte de la couleur demandée l'emporte.")
                 rule("Noir (atout)", "Le noir bat les trois autres couleurs.")
                 rule("Fuite", "Ne gagne jamais, sauf si le pli ne contient que des fuites : la première posée l'emporte.")
-                rule("Pirate", "Bat toutes les cartes numérotées et les sirènes.")
+                rule("Pirate", "Bat les cartes numérotées et les sirènes.")
                 rule("Skull King", "Bat les cartes numérotées et les pirates.")
-                rule("Sirène", "Bat les cartes numérotées. Elle capture le Skull King s'il est dans le même pli.")
+                rule("Sirène", "Bat les cartes numérotées et le Skull King.")
+                rule("Pirate, Skull King et sirène ensemble", "Le pirate bat la sirène, le Skull King bat le pirate, la sirène bat le Skull King. Si les trois sont dans le même pli, la sirène l'emporte.")
                 rule("Tigresse", "Se joue au choix comme un pirate ou comme une fuite.")
                 rule("Kraken", "Le pli est détruit : personne ne le remporte.")
                 rule("Butin", "Se joue comme une fuite. Son joueur et le gagnant du pli forment une alliance.")
@@ -49,7 +50,7 @@ struct RulesView: View {
             } header: {
                 Text("Bonus")
             } footer: {
-                Text("Les bonus ne comptent que si le pari est réussi. Pour l'alliance du butin, les deux joueurs doivent réussir leur pari.")
+                Text("Capturer une carte, c'est remporter le pli qui la contient. Les bonus ne comptent que si le pari est réussi. Pour l'alliance du butin, les deux joueurs doivent réussir leur pari.")
             }
 
             Section {
