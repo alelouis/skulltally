@@ -2,6 +2,7 @@ import SkullTallyCore
 import SwiftUI
 
 /// Every round's score for every player, with bid / tricks, and the totals.
+/// A played round can be tapped to fix it (pushes an `Int`, the round number).
 struct ScoreTableView: View {
     let game: Game
 
@@ -30,20 +31,24 @@ struct ScoreTableView: View {
 
                 ForEach(1...Game.roundCount, id: \.self) { number in
                     let round = game.rounds.first { $0.number == number && $0.isComplete }
-                    HStack(spacing: 0) {
-                        Text("\(number)")
-                            .font(.headline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .frame(width: 56, alignment: .leading)
-                        ForEach(game.players) { player in
-                            ScoreCell(entry: round?.entries[player.id], roundNumber: number)
-                                .frame(width: columnWidth)
+                    NavigationLink(value: number) {
+                        HStack(spacing: 0) {
+                            Text("\(number)")
+                                .font(.headline.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: 56, alignment: .leading)
+                            ForEach(game.players) { player in
+                                ScoreCell(entry: round?.entries[player.id], roundNumber: number)
+                                    .frame(width: columnWidth)
+                            }
                         }
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 4)
+                        .background(number.isMultiple(of: 2) ? Color(.secondarySystemFill).opacity(0.5) : .clear,
+                                    in: .rect(cornerRadius: 8))
                     }
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 4)
-                    .background(number.isMultiple(of: 2) ? Color(.secondarySystemFill).opacity(0.5) : .clear,
-                                in: .rect(cornerRadius: 8))
+                    .buttonStyle(.plain)
+                    .disabled(round == nil)
                 }
 
                 Divider()
@@ -64,6 +69,13 @@ struct ScoreTableView: View {
                 .padding(.horizontal, 4)
             }
             .padding(.horizontal, 4)
+
+            if game.rounds.contains(where: \.isComplete) {
+                Text("Touchez une manche jouée pour la corriger.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding()
+            }
         }
     }
 

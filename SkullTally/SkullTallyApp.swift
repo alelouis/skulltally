@@ -1,8 +1,19 @@
+import SwiftData
 import SwiftUI
 
 @main
 struct SkullTallyApp: App {
-    @State private var store = GameStore()
+    private let container: ModelContainer
+    @State private var store: GameStore
+
+    init() {
+        do {
+            container = try ModelContainer(for: SavedGame.self)
+        } catch {
+            fatalError("Can't open the saved games: \(error)")
+        }
+        _store = State(initialValue: GameStore(context: container.mainContext))
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -15,5 +26,6 @@ struct SkullTallyApp: App {
             }
             .animation(.default, value: store.game == nil)
         }
+        .modelContainer(container)
     }
 }

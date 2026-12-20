@@ -97,6 +97,14 @@ public struct Game: Codable, Hashable, Identifiable, Sendable {
         rounds[last] = round
     }
 
+    /// Replaces a round already in the game (same number), to fix a mistake after the fact.
+    /// A completed round must stay complete, so that later rounds keep their place.
+    public mutating func replaceRound(_ round: Round) {
+        guard let index = rounds.firstIndex(where: { $0.number == round.number }),
+              round.isComplete || !rounds[index].isComplete else { return }
+        rounds[index] = round
+    }
+
     /// Records the bids for the next round, or replaces them in the round being played
     /// (tricks and bonuses already entered are kept). Missing players bid 0.
     public mutating func setBids(_ bids: [Player.ID: Int]) {

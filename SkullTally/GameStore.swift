@@ -1,34 +1,89 @@
 import Foundation
 import Observation
 import SkullTallyCore
+import SwiftData
 
-/// The game being played. Kept in memory for now: saving comes in step 4.
+/// The game being played, saved after every change so a closed app picks up where it was.
+@MainActor
 @Observable
 final class GameStore {
     static let playerRange = 2...8
 
-    var game: Game?
+    private(set) var game: Game?
+    private let context: ModelContext
 
-    init() {
+    init(context: ModelContext) {
+        self.context = context
         #if DEBUG
         // xcrun simctl launch booted com.alelouis.skulltally -demo
-        if ProcessInfo.processInfo.arguments.contains("-demo") { game = .demo }
+        if ProcessInfo.processInfo.arguments.contains("-demo") {
+            game = .demo
+            save()
+            return
+        }
         #endif
+        game = Self.unfinishedGame(in: context)
     }
 
     func start(names: [String]) {
         game = Game(players: names.map { Player(name: $0) })
+        save()
     }
 
     func setBids(_ bids: [Player.ID: Int]) {
         game?.setBids(bids)
+        save()
     }
 
     func saveResults(_ round: Round) {
         game?.updateCurrentRound(round)
+        save()
     }
 
-    func quit() {
+    func replaceRound(_ round: Round) {
+        game?.replaceRound(round)
+        save()
+    }
+
+    /// Leaves a finished game: it stays saved.
+    func close() {
         game = nil
+    }
+
+    /// Abandons the game being played: it's deleted.
+    func abandon() {
+        if let id = game?.id, let record = record(id: id) {
+            context.delete(record)
+            try? context.save()
+        }
+        game = nil
+    }
+
+    private func save() {
+        guard let game else { return }
+        do {
+            if let record = record(id: game.id) {
+                try record.update(from: game)
+            } else {
+                context.insert(try SavedGame(game: game))
+            }
+            try context.save()
+        } catch {
+            assertionFailure("Saving the game failed: \(error)")
+        }
+    }
+
+    private func record(id: UUID) -> SavedGame? {
+        var descriptor = FetchDescriptor<SavedGame>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private static func unfinishedGame(in context: ModelContext) -> Game? {
+        var descriptor = FetchDescriptor<SavedGame>(
+            predicate: #Predicate { !$0.isFinished },
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first?.game
     }
 }

@@ -26,7 +26,7 @@ struct GameView: View {
                     .id(number)
                     .navigationTitle("Manche \(number)")
             } else {
-                FinalView(game: game, onShowTable: { sheet = .table }, onNewGame: store.quit)
+                FinalView(game: game, onShowTable: { sheet = .table }, onNewGame: store.close)
                     .navigationTitle("Partie terminée")
             }
         }
@@ -43,7 +43,7 @@ struct GameView: View {
             }
         }
         .confirmationDialog("Abandonner la partie ?", isPresented: $confirmingQuit, titleVisibility: .visible) {
-            Button("Abandonner la partie", role: .destructive) { store.quit() }
+            Button("Abandonner la partie", role: .destructive) { store.abandon() }
         } message: {
             Text("Les scores de cette partie seront perdus.")
         }
@@ -79,6 +79,9 @@ struct GameView: View {
         case .table:
             ScoreTableView(game: game)
                 .navigationTitle("Tableau des scores")
+                .navigationDestination(for: Int.self) { number in
+                    EditRoundView(game: game, number: number, store: store)
+                }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("OK") { self.sheet = nil }
@@ -169,41 +172,6 @@ struct StandingsSection: View {
     }
 }
 
-/// After round 10. Celebrations and replays come in step 4.
-private struct FinalView: View {
-    let game: Game
-    let onShowTable: () -> Void
-    let onNewGame: () -> Void
-
-    var body: some View {
-        List {
-            if let winner = game.standings.first {
-                Section {
-                    VStack(spacing: 8) {
-                        Image(systemName: "crown.fill")
-                            .font(.system(size: 44))
-                            .foregroundStyle(.yellow)
-                        Text(winner.player.name)
-                            .font(.largeTitle.bold())
-                        Text("\(winner.total) points")
-                            .font(.title3.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                }
-            }
-
-            StandingsSection(game: game)
-
-            Section {
-                Button("Voir le tableau des scores", systemImage: "tablecells", action: onShowTable)
-                Button("Nouvelle partie", systemImage: "arrow.counterclockwise", action: onNewGame)
-            }
-        }
-    }
-}
-
 private extension View {
     /// Navigation subtitle where the system has one (iOS 26), nothing before.
     @ViewBuilder func subtitle(_ text: String) -> some View {
@@ -211,6 +179,26 @@ private extension View {
             navigationSubtitle(text)
         } else {
             self
+        }
+    }
+}
+
+/// Fixing a round already played, from the score table.
+private struct EditRoundView: View {
+    let game: Game
+    let number: Int
+    let store: GameStore
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if let round = game.rounds.first(where: { $0.number == number }) {
+            ResultsView(players: game.players, round: round, editsBids: true,
+                        confirmTitle: "Enregistrer la correction") {
+                store.replaceRound($0)
+                dismiss()
+            }
+            .navigationTitle("Corriger la manche \(number)")
         }
     }
 }

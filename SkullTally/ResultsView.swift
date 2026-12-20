@@ -3,14 +3,21 @@ import SwiftUI
 
 /// Tricks won and bonuses for each player, once the round is played.
 /// Tricks start at each player's bid: usually only the ones who missed need changing.
+/// With `editsBids`, bids can be changed too: that's for fixing a round already played.
 struct ResultsView: View {
     let players: [Player]
+    let editsBids: Bool
+    let confirmTitle: LocalizedStringKey
     let onConfirm: (Round) -> Void
 
     @State private var round: Round
 
-    init(players: [Player], round: Round, onConfirm: @escaping (Round) -> Void) {
+    init(players: [Player], round: Round, editsBids: Bool = false,
+         confirmTitle: LocalizedStringKey = "Valider la manche",
+         onConfirm: @escaping (Round) -> Void) {
         self.players = players
+        self.editsBids = editsBids
+        self.confirmTitle = confirmTitle
         self.onConfirm = onConfirm
         var round = round
         for (id, entry) in round.entries where entry.tricks == nil {
@@ -22,7 +29,7 @@ struct ResultsView: View {
     var body: some View {
         List {
             ForEach(players) { player in
-                PlayerResultSection(name: player.name, roundNumber: round.number,
+                PlayerResultSection(name: player.name, roundNumber: round.number, editsBids: editsBids,
                                     entry: entryBinding(for: player.id))
             }
 
@@ -40,7 +47,7 @@ struct ResultsView: View {
                 Button {
                     onConfirm(round)
                 } label: {
-                    Text("Valider la manche")
+                    Text(confirmTitle)
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                 }
@@ -75,10 +82,21 @@ struct ResultsView: View {
 private struct PlayerResultSection: View {
     let name: String
     let roundNumber: Int
+    let editsBids: Bool
     @Binding var entry: PlayerRound
 
     var body: some View {
         Section {
+            if editsBids {
+                HStack {
+                    Text("Pari")
+                        .font(.title3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Stepper52(value: $entry.bid, range: 0...roundNumber, accessibilityName: "Pari de \(name)")
+                }
+                .padding(.vertical, 4)
+            }
+
             HStack {
                 Text("Plis")
                     .font(.title3)

@@ -124,6 +124,26 @@ struct GameTests {
         #expect(game.currentRound?.number == 1)
     }
 
+    @Test("Fixing a past round updates the totals")
+    func replaceRound() {
+        var game = sampleGame()
+        var round = game.rounds[1]
+        round.entries[bart.id] = PlayerRound(bid: 2, tricks: 2)  // was bid 1, took 2: −10 → +40
+        game.replaceRound(round)
+        #expect(game.total(for: bart.id) == -20 + 50)
+        #expect(game.runningTotals(for: bart.id) == [10, 50, 30])
+    }
+
+    @Test("A past round can't be left without results")
+    func replaceRoundStaysComplete() {
+        var game = sampleGame()
+        var round = game.rounds[0]
+        round.entries[anne.id]?.tricks = nil
+        game.replaceRound(round)
+        #expect(game.rounds[0].isComplete)
+        #expect(game.nextRoundNumber == 4)
+    }
+
     @Test("No bids after the last round")
     func setBidsWhenFinished() {
         let rounds = (1...10).map { n in Round(number: n, entries: [anne.id: PlayerRound(bid: 0, tricks: 0)]) }
