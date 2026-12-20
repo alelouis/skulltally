@@ -70,7 +70,13 @@ xcodegen
 open SkullTally.xcodeproj
 ```
 
-Pour installer l'app sur un appareil, remplace `DEVELOPMENT_TEAM` et le préfixe d'identifiant (`com.alelouis`, ainsi que l'App Group `group.com.alelouis.skulltally`) dans `project.yml` par les tiens.
+Le simulateur ne demande aucune configuration. Pour installer l'app sur un appareil, indique ton identifiant d'équipe Apple dans un fichier `Local.xcconfig`, ignoré par git et lu par `Signing.xcconfig` :
+
+```bash
+echo 'DEVELOPMENT_TEAM = ABCDE12345' > Local.xcconfig
+```
+
+Remplace aussi le préfixe d'identifiant (`com.alelouis`, ainsi que l'App Group `group.com.alelouis.skulltally`) dans `project.yml` par le tien, puis relance `xcodegen`.
 
 ## Tests
 

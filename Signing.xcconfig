@@ -1,0 +1,5 @@
+// Signing settings shared by every target.
+// Your Apple team ID goes in Local.xcconfig, which git ignores:
+//   echo 'DEVELOPMENT_TEAM = ABCDE12345' > Local.xcconfig
+// Without it the app still builds for the simulator.
+#include? "Local.xcconfig"
