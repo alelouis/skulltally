@@ -83,6 +83,28 @@ public struct Game: Codable, Hashable, Identifiable, Sendable {
 
     public var isFinished: Bool { nextRoundNumber == nil }
 
+    /// The round whose bids are in but whose tricks aren't, if any.
+    public var currentRound: Round? {
+        guard let last = rounds.last, !last.isComplete else { return nil }
+        return last
+    }
+
+    /// Records the bids for the next round, or replaces them in the round being played
+    /// (tricks and bonuses already entered are kept). Missing players bid 0.
+    public mutating func setBids(_ bids: [Player.ID: Int]) {
+        if let last = rounds.indices.last, !rounds[last].isComplete {
+            for player in players {
+                rounds[last].entries[player.id, default: PlayerRound(bid: 0)].bid = bids[player.id] ?? 0
+            }
+        } else if let number = nextRoundNumber {
+            var round = Round(number: number)
+            for player in players {
+                round.entries[player.id] = PlayerRound(bid: bids[player.id] ?? 0)
+            }
+            rounds.append(round)
+        }
+    }
+
     /// Total of the completed rounds for one player.
     public func total(for player: Player.ID) -> Int {
         rounds.reduce(0) { $0 + ($1.score(for: player) ?? 0) }

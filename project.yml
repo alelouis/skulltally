@@ -4,6 +4,7 @@
 name: SkullTally
 options:
   bundleIdPrefix: com.alelouis
+  developmentLanguage: fr
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true

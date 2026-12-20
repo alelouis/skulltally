@@ -77,6 +77,37 @@ struct GameTests {
         #expect(!game.isFinished)
     }
 
+    @Test("Bids open the next round")
+    func setBidsOpensRound() {
+        var game = sampleGame()
+        #expect(game.currentRound == nil)
+        game.setBids([anne.id: 2, bart.id: 1])
+        #expect(game.rounds.count == 4)
+        #expect(game.currentRound?.number == 4)
+        #expect(game.currentRound?.entries[anne.id]?.bid == 2)
+        #expect(game.currentRound?.entries[cleo.id]?.bid == 0)  // missing → 0
+        #expect(game.nextRoundNumber == 4)  // not complete until tricks are in
+    }
+
+    @Test("Changing bids keeps the round and what was entered")
+    func setBidsTwice() {
+        var game = Game(players: [anne, bart])
+        game.setBids([anne.id: 1, bart.id: 0])
+        game.rounds[0].entries[anne.id]?.bonuses = Bonuses(black14: true)
+        game.setBids([anne.id: 0, bart.id: 1])
+        #expect(game.rounds.count == 1)
+        #expect(game.rounds[0].entries[anne.id] == PlayerRound(bid: 0, bonuses: Bonuses(black14: true)))
+        #expect(game.rounds[0].entries[bart.id]?.bid == 1)
+    }
+
+    @Test("No bids after the last round")
+    func setBidsWhenFinished() {
+        let rounds = (1...10).map { n in Round(number: n, entries: [anne.id: PlayerRound(bid: 0, tricks: 0)]) }
+        var game = Game(players: [anne], rounds: rounds)
+        game.setBids([anne.id: 1])
+        #expect(game.rounds.count == 10)
+    }
+
     @Test("Game finishes after ten rounds")
     func finishes() {
         let rounds = (1...10).map { n in
