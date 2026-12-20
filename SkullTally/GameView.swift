@@ -10,7 +10,7 @@ struct GameView: View {
     @State private var confirmingQuit = false
 
     private enum Sheet: Identifiable {
-        case editBids, results, table
+        case editBids, results, table, rules
         var id: Self { self }
     }
 
@@ -38,10 +38,11 @@ struct GameView: View {
                 Button("Tableau des scores", systemImage: "tablecells") { sheet = .table }
                     .disabled(!game.rounds.contains(where: \.isComplete))
             }
-            // a rare, destructive action: tucked in a menu rather than in plain sight
-            if !game.isFinished {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Plus d'actions", systemImage: "ellipsis") {
+            // the rules, and a rare, destructive action: tucked in a menu rather than in plain sight
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("Plus d'actions", systemImage: "ellipsis") {
+                    Button("Règles", systemImage: "book") { sheet = .rules }
+                    if !game.isFinished {
                         Button("Abandonner la partie", systemImage: "trash", role: .destructive) {
                             confirmingQuit = true
                         }
@@ -92,6 +93,13 @@ struct GameView: View {
                 .navigationDestination(for: Int.self) { number in
                     EditRoundView(game: game, number: number, store: store)
                 }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("OK") { self.sheet = nil }
+                    }
+                }
+        case .rules:
+            RulesView()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("OK") { self.sheet = nil }

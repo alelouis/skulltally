@@ -98,6 +98,9 @@ struct NewGameView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
+                RulesButton()
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 EditButton().disabled(names.isEmpty)
             }
         }

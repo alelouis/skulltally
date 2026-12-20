@@ -25,6 +25,7 @@ Application iPhone (SwiftUI, iOS 17+) pour tenir les scores d'une partie de **Sk
 - **Correction** d'une manche déjà jouée.
 - **Podium** final (ex æquo gérés) et bouton revanche.
 - **Historique** des parties sauvegardées.
+- **Règles** du jeu résumées dans l'app : déroulement, cartes, score et bonus, accessibles depuis l'écran de nouvelle partie et le menu « … » d'une partie.
 - **Widget « Qui gagne ? »** sur l'écran d'accueil, alimenté par un App Group partagé avec l'app.
 - Prise en charge de VoiceOver et du texte agrandi.
 
