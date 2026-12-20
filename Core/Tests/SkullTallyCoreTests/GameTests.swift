@@ -100,6 +100,30 @@ struct GameTests {
         #expect(game.rounds[0].entries[bart.id]?.bid == 1)
     }
 
+    @Test("Results complete the round and open the next one")
+    func updateCurrentRound() {
+        var game = Game(players: [anne, bart])
+        game.setBids([anne.id: 1, bart.id: 0])
+        var round = game.currentRound!
+        round.entries[anne.id]?.tricks = 1
+        round.entries[bart.id]?.tricks = 0
+        round.entries[anne.id]?.bonuses = Bonuses(black14: true)
+        game.updateCurrentRound(round)
+        #expect(game.currentRound == nil)
+        #expect(game.nextRoundNumber == 2)
+        #expect(game.total(for: anne.id) == 40)
+        #expect(game.total(for: bart.id) == 10)
+    }
+
+    @Test("Results for another round are ignored")
+    func updateWrongRound() {
+        var game = Game(players: [anne])
+        game.setBids([anne.id: 1])
+        game.updateCurrentRound(Round(number: 2, entries: [anne.id: PlayerRound(bid: 2, tricks: 2)]))
+        #expect(game.rounds.count == 1)
+        #expect(game.currentRound?.number == 1)
+    }
+
     @Test("No bids after the last round")
     func setBidsWhenFinished() {
         let rounds = (1...10).map { n in Round(number: n, entries: [anne.id: PlayerRound(bid: 0, tricks: 0)]) }

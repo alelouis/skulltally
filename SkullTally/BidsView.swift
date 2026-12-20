@@ -63,36 +63,9 @@ private struct BidRow: View {
                 .font(.title3)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            StepButton(systemImage: "minus", label: "Moins") { bid -= 1 }
-                .disabled(bid <= 0)
-            Text("\(bid)")
-                .font(.largeTitle.bold().monospacedDigit())
-                .frame(minWidth: 44)
-                .contentTransition(.numericText(value: Double(bid)))
-                .accessibilityLabel("Pari de \(name) : \(bid)")
-            StepButton(systemImage: "plus", label: "Plus") { bid += 1 }
-                .disabled(bid >= maxBid)
+            Stepper52(value: $bid, range: 0...maxBid, accessibilityName: "Pari de \(name)")
         }
         .padding(.vertical, 4)
-        .animation(.snappy, value: bid)
-        .sensoryFeedback(.selection, trigger: bid)
-    }
-}
-
-private struct StepButton: View {
-    let systemImage: String
-    let label: LocalizedStringKey
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.title2.bold())
-                .frame(width: 52, height: 52)
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .accessibilityLabel(label)
     }
 }
 

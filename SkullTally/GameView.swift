@@ -1,31 +1,45 @@
 import SkullTallyCore
 import SwiftUI
 
-/// One game: bids for the next round, then the round in progress.
+/// One game: bids for the next round, then the round in progress, then its results.
 struct GameView: View {
     let game: Game
     let store: GameStore
 
-    @State private var editingBids = false
+    @State private var sheet: Sheet?
     @State private var confirmingQuit = false
+
+    private enum Sheet: Identifiable {
+        case editBids, results, table
+        var id: Self { self }
+    }
 
     var body: some View {
         Group {
             if let round = game.currentRound {
-                RoundInProgressView(game: game, round: round) { editingBids = true }
+                RoundInProgressView(game: game, round: round,
+                                    onEditBids: { sheet = .editBids },
+                                    onEnterResults: { sheet = .results })
                     .navigationTitle("Manche \(round.number)")
             } else if let number = game.nextRoundNumber {
                 BidsView(players: game.players, roundNumber: number) { store.setBids($0) }
                     .id(number)
                     .navigationTitle("Manche \(number)")
             } else {
-                ContentUnavailableView("Partie terminée", systemImage: "flag.checkered")
+                FinalView(game: game, onShowTable: { sheet = .table }, onNewGame: store.quit)
+                    .navigationTitle("Partie terminée")
             }
         }
         .subtitle(subtitle)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Quitter", role: .destructive) { confirmingQuit = true }
+            if !game.isFinished {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Quitter", role: .destructive) { confirmingQuit = true }
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Tableau des scores", systemImage: "tablecells") { sheet = .table }
+                    .disabled(!game.rounds.contains(where: \.isComplete))
             }
         }
         .confirmationDialog("Abandonner la partie ?", isPresented: $confirmingQuit, titleVisibility: .visible) {
@@ -33,37 +47,66 @@ struct GameView: View {
         } message: {
             Text("Les scores de cette partie seront perdus.")
         }
-        .sheet(isPresented: $editingBids) {
-            if let round = game.currentRound {
-                NavigationStack {
-                    BidsView(players: game.players, roundNumber: round.number,
-                             initialBids: round.entries.mapValues(\.bid)) {
-                        store.setBids($0)
-                        editingBids = false
-                    }
-                    .navigationTitle("Modifier les paris")
+        .sheet(item: $sheet) { sheet in
+            NavigationStack {
+                content(for: sheet)
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Annuler") { editingBids = false }
-                        }
-                    }
-                }
             }
         }
     }
 
+    @ViewBuilder private func content(for sheet: Sheet) -> some View {
+        switch sheet {
+        case .editBids:
+            if let round = game.currentRound {
+                BidsView(players: game.players, roundNumber: round.number,
+                         initialBids: round.entries.mapValues(\.bid)) {
+                    store.setBids($0)
+                    self.sheet = nil
+                }
+                .navigationTitle("Modifier les paris")
+                .toolbar { cancelButton }
+            }
+        case .results:
+            if let round = game.currentRound {
+                ResultsView(players: game.players, round: round) {
+                    store.saveResults($0)
+                    self.sheet = nil
+                }
+                .navigationTitle("Résultats de la manche \(round.number)")
+                .toolbar { cancelButton }
+            }
+        case .table:
+            ScoreTableView(game: game)
+                .navigationTitle("Tableau des scores")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("OK") { self.sheet = nil }
+                    }
+                }
+        }
+    }
+
+    private var cancelButton: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Annuler") { sheet = nil }
+        }
+    }
+
     private var subtitle: String {
-        let number = game.currentRound?.number ?? game.nextRoundNumber ?? Game.roundCount
+        guard let number = game.currentRound?.number ?? game.nextRoundNumber else {
+            return "\(game.players.count) joueurs · \(Game.roundCount) manches"
+        }
         return "\(number) carte\(number > 1 ? "s" : "") chacun · sur \(Game.roundCount) manches"
     }
 }
 
-/// The round once bids are in. Entering tricks and bonuses comes in step 3.
+/// The round once bids are in, until its results are entered.
 private struct RoundInProgressView: View {
     let game: Game
     let round: Round
     let onEditBids: () -> Void
+    let onEnterResults: () -> Void
 
     var body: some View {
         List {
@@ -82,16 +125,80 @@ private struct RoundInProgressView: View {
             }
 
             Section {
-                Button("Modifier les paris", systemImage: "pencil", action: onEditBids)
-                Label("Saisie des plis : à l'étape 3", systemImage: "hammer")
-                    .foregroundStyle(.secondary)
+                Button {
+                    onEnterResults()
+                } label: {
+                    Text("Saisir les résultats")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
 
-            Section("Scores") {
-                ForEach(game.standings, id: \.player.id) { row in
-                    LabeledContent(row.player.name, value: "\(row.total)")
-                        .monospacedDigit()
+            Section {
+                Button("Modifier les paris", systemImage: "pencil", action: onEditBids)
+            }
+
+            StandingsSection(game: game)
+        }
+    }
+}
+
+/// Totals, best first.
+struct StandingsSection: View {
+    let game: Game
+
+    var body: some View {
+        Section("Classement") {
+            ForEach(Array(game.standings.enumerated()), id: \.element.player.id) { index, row in
+                HStack {
+                    Text("\(index + 1)")
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24)
+                    Text(row.player.name)
+                    Spacer()
+                    Text("\(row.total)")
+                        .font(.headline.monospacedDigit())
                 }
+            }
+        }
+    }
+}
+
+/// After round 10. Celebrations and replays come in step 4.
+private struct FinalView: View {
+    let game: Game
+    let onShowTable: () -> Void
+    let onNewGame: () -> Void
+
+    var body: some View {
+        List {
+            if let winner = game.standings.first {
+                Section {
+                    VStack(spacing: 8) {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 44))
+                            .foregroundStyle(.yellow)
+                        Text(winner.player.name)
+                            .font(.largeTitle.bold())
+                        Text("\(winner.total) points")
+                            .font(.title3.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                }
+            }
+
+            StandingsSection(game: game)
+
+            Section {
+                Button("Voir le tableau des scores", systemImage: "tablecells", action: onShowTable)
+                Button("Nouvelle partie", systemImage: "arrow.counterclockwise", action: onNewGame)
             }
         }
     }

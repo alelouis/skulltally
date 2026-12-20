@@ -89,6 +89,14 @@ public struct Game: Codable, Hashable, Identifiable, Sendable {
         return last
     }
 
+    /// Replaces the round being played (same number) with the one given, usually with its
+    /// tricks and bonuses filled in. Does nothing if no round is being played.
+    public mutating func updateCurrentRound(_ round: Round) {
+        guard let last = rounds.indices.last, !rounds[last].isComplete,
+              rounds[last].number == round.number else { return }
+        rounds[last] = round
+    }
+
     /// Records the bids for the next round, or replaces them in the round being played
     /// (tricks and bonuses already entered are kept). Missing players bid 0.
     public mutating func setBids(_ bids: [Player.ID: Int]) {
