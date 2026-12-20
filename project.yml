@@ -22,8 +22,16 @@ targets:
     platform: iOS
     sources:
       - path: SkullTally
+      - path: Shared
     dependencies:
       - package: SkullTallyCore
+      - target: SkullTallyWidget
+    entitlements:
+      path: SkullTally/SkullTally.entitlements
+      properties:
+        # shared with the widget: the app writes the standings, the widget reads them
+        com.apple.security.application-groups:
+          - group.com.alelouis.skulltally
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alelouis.skulltally
@@ -39,6 +47,37 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 0.1.0
+  SkullTallyWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SkullTallyWidget
+      - path: Shared
+    dependencies:
+      - package: SkullTallyCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: SkullTallyWidget/SkullTallyWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.alelouis.skulltally
+    info:
+      path: SkullTallyWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Skull Tally
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.alelouis.skulltally.widget
+        PRODUCT_NAME: SkullTallyWidget
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.1.0
+        SKIP_INSTALL: YES
 schemes:
   SkullTally:
     build:

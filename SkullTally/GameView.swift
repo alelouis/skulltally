@@ -152,6 +152,7 @@ private struct RoundInProgressView: View {
             }
 
             StandingsSection(game: game)
+            ScoreChartSection(game: game)
         }
     }
 }

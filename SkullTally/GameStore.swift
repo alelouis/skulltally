@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import SkullTallyCore
 import SwiftData
+import WidgetKit
 
 /// The game being played, saved after every change so a closed app picks up where it was.
 @MainActor
@@ -17,12 +18,15 @@ final class GameStore {
         #if DEBUG
         // xcrun simctl launch booted com.alelouis.skulltally -demo
         if ProcessInfo.processInfo.arguments.contains("-demo") {
+            // one demo at a time: earlier unfinished games would otherwise pile up
+            try? context.delete(model: SavedGame.self, where: #Predicate { !$0.isFinished })
             game = .demo
             save()
             return
         }
         #endif
         game = Self.unfinishedGame(in: context)
+        if game != nil { publishToWidget() }
     }
 
     func start(names: [String]) {
@@ -70,6 +74,8 @@ final class GameStore {
             try? context.save()
         }
         game = nil
+        LeaderboardSnapshot.clear()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func save() {
@@ -84,6 +90,14 @@ final class GameStore {
         } catch {
             assertionFailure("Saving the game failed: \(error)")
         }
+        publishToWidget()
+    }
+
+    /// The home-screen widget shows the latest game's standings, finished or not.
+    private func publishToWidget() {
+        guard let game else { return }
+        LeaderboardSnapshot(game: game).save()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func record(id: UUID) -> SavedGame? {

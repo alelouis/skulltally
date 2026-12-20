@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// Players, in seating order, before the first round. The first player deals round 1.
@@ -5,6 +6,8 @@ import SwiftUI
 struct NewGameView: View {
     let lastPlayers: [String]
     let onStart: ([String]) -> Void
+
+    @Query(filter: #Predicate<SavedGame> { $0.isFinished }) private var finishedGames: [SavedGame]
 
     @State private var names: [String] = []
     @State private var draft = ""
@@ -84,7 +87,20 @@ struct NewGameView: View {
             }
         }
         .navigationTitle("Nouvelle partie")
-        .toolbar { EditButton().disabled(names.isEmpty) }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if !finishedGames.isEmpty {
+                    NavigationLink {
+                        HistoryView(onReplay: onStart)
+                    } label: {
+                        Label("Historique", systemImage: "clock.arrow.circlepath")
+                    }
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                EditButton().disabled(names.isEmpty)
+            }
+        }
         .onAppear { draftFocused = lastPlayers.isEmpty }
     }
 

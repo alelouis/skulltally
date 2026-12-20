@@ -47,6 +47,8 @@ struct FinalView: View {
                 Button("Voir le tableau des scores", systemImage: "tablecells", action: onShowTable)
                 Button("Nouvelle partie, autres joueurs", systemImage: "person.badge.plus", action: onNewGame)
             }
+
+            ScoreChartSection(game: game)
         }
         .overlay {
             if !reduceMotion {

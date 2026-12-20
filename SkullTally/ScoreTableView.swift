@@ -2,19 +2,20 @@ import SkullTallyCore
 import SwiftUI
 
 /// Every round's score for every player, with bid / tricks, and the totals.
-/// A played round can be tapped to fix it (pushes an `Int`, the round number).
+/// When `editable`, a played round can be tapped to fix it (pushes an `Int`, the round number).
 /// At accessibility text sizes a grid no longer fits: the rounds become a list instead.
 struct ScoreTableView: View {
     let game: Game
+    var editable = true
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
-                ScoreList(game: game)
+                ScoreList(game: game, editable: editable)
             } else {
-                ScoreGrid(game: game)
+                ScoreGrid(game: game, editable: editable)
             }
         }
     }
@@ -22,6 +23,7 @@ struct ScoreTableView: View {
 
 private struct ScoreGrid: View {
     let game: Game
+    let editable: Bool
 
     // widths follow the text size, so scores never wrap
     @ScaledMetric(relativeTo: .body) private var columnWidth: CGFloat = 72
@@ -52,7 +54,7 @@ private struct ScoreGrid: View {
 
                 ForEach(1...Game.roundCount, id: \.self) { number in
                     let round = game.rounds.first { $0.number == number && $0.isComplete }
-                    NavigationLink(value: number) {
+                    EditLink(number: number, enabled: editable && round != nil) {
                         HStack(spacing: 0) {
                             Text("\(number)")
                                 .font(.headline.monospacedDigit())
@@ -68,8 +70,6 @@ private struct ScoreGrid: View {
                         .background(number.isMultiple(of: 2) ? Color(.secondarySystemFill).opacity(0.5) : .clear,
                                     in: .rect(cornerRadius: 8))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(round == nil)
                 }
 
                 Divider()
@@ -95,7 +95,7 @@ private struct ScoreGrid: View {
             .padding(.horizontal, 4)
         }
         .safeAreaInset(edge: .bottom) {
-            if game.rounds.contains(where: \.isComplete) {
+            if editable, game.rounds.contains(where: \.isComplete) {
                 Text("Touchez une manche jouée pour la corriger.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -111,6 +111,7 @@ private struct ScoreGrid: View {
 /// The same scores as a list of rounds, for accessibility text sizes.
 private struct ScoreList: View {
     let game: Game
+    let editable: Bool
 
     var body: some View {
         List {
@@ -145,11 +146,29 @@ private struct ScoreList: View {
                             .accessibilityElement(children: .combine)
                         }
                     }
-                    NavigationLink("Corriger la manche \(round.number)", value: round.number)
+                    if editable {
+                        NavigationLink("Corriger la manche \(round.number)", value: round.number)
+                    }
                 } header: {
                     Text("Manche \(round.number)")
                 }
             }
+        }
+    }
+}
+
+/// A round's row: a link to fix it when that's allowed, the plain row otherwise.
+private struct EditLink<Label: View>: View {
+    let number: Int
+    let enabled: Bool
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        if enabled {
+            NavigationLink(value: number) { label }
+                .buttonStyle(.plain)
+        } else {
+            label
         }
     }
 }
