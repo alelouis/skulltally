@@ -10,6 +10,12 @@ Application iPhone (SwiftUI, iOS 17+) pour tenir les scores d'une partie de **Sk
   <img src="docs/tableau-des-scores.png" alt="Tableau des scores manche par manche" width="300">
 </p>
 
+<p align="center">
+  <img src="docs/widget.jpg" alt="Widget « Qui gagne ? » en tailles moyenne et petite sur l'écran d'accueil" width="400">
+  <br>
+  <em>Le widget « Qui gagne ? » sur l'écran d'accueil</em>
+</p>
+
 ## Fonctionnalités
 
 - **Nouvelle partie** : saisie des joueurs (avec détection des noms en double), couleur par siège, donneur qui tourne à chaque manche.
