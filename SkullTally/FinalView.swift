@@ -2,12 +2,14 @@ import SkullTallyCore
 import SwiftUI
 
 /// After round 10: podium for the top three, confetti, then everyone's total.
+/// With Reduce Motion on, the podium is shown already risen and there's no confetti.
 struct FinalView: View {
     let game: Game
     let onShowTable: () -> Void
     let onNewGame: () -> Void
 
     @State private var risen = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         List {
@@ -40,10 +42,18 @@ struct FinalView: View {
                 Button("Nouvelle partie", systemImage: "arrow.counterclockwise", action: onNewGame)
             }
         }
-        .overlay { Confetti().allowsHitTesting(false).ignoresSafeArea() }
+        .overlay {
+            if !reduceMotion {
+                Confetti().allowsHitTesting(false).ignoresSafeArea().accessibilityHidden(true)
+            }
+        }
         .sensoryFeedback(.success, trigger: risen)
         .onAppear {
-            withAnimation(.spring(duration: 0.9, bounce: 0.35).delay(0.2)) { risen = true }
+            if reduceMotion {
+                risen = true
+            } else {
+                withAnimation(.spring(duration: 0.9, bounce: 0.35).delay(0.2)) { risen = true }
+            }
         }
     }
 }

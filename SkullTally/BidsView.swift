@@ -2,47 +2,61 @@ import SkullTallyCore
 import SwiftUI
 
 /// Bid entry for one round: big − / + buttons, easy to use with the phone on the table.
+/// With `onCancel` (changing bids already validated), a Cancel button is shown and
+/// changes are never dropped without asking.
 struct BidsView: View {
     let players: [Player]
     let roundNumber: Int
     let onConfirm: ([Player.ID: Int]) -> Void
+    let onCancel: (() -> Void)?
 
+    private let initialBids: [Player.ID: Int]
     @State private var bids: [Player.ID: Int]
+    @State private var confirmingDiscard = false
 
     init(players: [Player], roundNumber: Int, initialBids: [Player.ID: Int] = [:],
-         onConfirm: @escaping ([Player.ID: Int]) -> Void) {
+         onConfirm: @escaping ([Player.ID: Int]) -> Void, onCancel: (() -> Void)? = nil) {
         self.players = players
         self.roundNumber = roundNumber
         self.onConfirm = onConfirm
+        self.onCancel = onCancel
+        self.initialBids = initialBids
         _bids = State(initialValue: initialBids)
     }
 
     private var totalBids: Int { bids.values.reduce(0, +) }
 
+    private var hasChanges: Bool {
+        players.contains { (bids[$0.id] ?? 0) != (initialBids[$0.id] ?? 0) }
+    }
+
     var body: some View {
         List {
-            Section {
+            Section("Paris") {
                 ForEach(players) { player in
                     BidRow(name: player.name, bid: binding(for: player.id), maxBid: roundNumber)
                 }
-            } header: {
-                Text("Paris")
-            } footer: {
-                BidTotal(total: totalBids, tricks: roundNumber)
             }
-
-            Section {
-                Button {
-                    onConfirm(bids)
-                } label: {
-                    Text("Valider les paris")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            ConfirmBar(title: "Valider les paris", isEnabled: true, action: { onConfirm(bids) }) {
+                BidTotal(total: totalBids, tricks: roundNumber)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .interactiveDismissDisabled(hasChanges)
+        .toolbar {
+            if let onCancel {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") {
+                        if hasChanges { confirmingDiscard = true } else { onCancel() }
+                    }
+                    .confirmationDialog("Abandonner les changements ?", isPresented: $confirmingDiscard,
+                                        titleVisibility: .visible) {
+                        Button("Abandonner les changements", role: .destructive, action: onCancel)
+                        Button("Continuer la saisie", role: .cancel) {}
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
             }
         }
     }

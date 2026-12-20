@@ -3,10 +3,29 @@ import SwiftUI
 
 /// Every round's score for every player, with bid / tricks, and the totals.
 /// A played round can be tapped to fix it (pushes an `Int`, the round number).
+/// At accessibility text sizes a grid no longer fits: the rounds become a list instead.
 struct ScoreTableView: View {
     let game: Game
 
-    private let columnWidth: CGFloat = 72
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                ScoreList(game: game)
+            } else {
+                ScoreGrid(game: game)
+            }
+        }
+    }
+}
+
+private struct ScoreGrid: View {
+    let game: Game
+
+    // widths follow the text size, so scores never wrap
+    @ScaledMetric(relativeTo: .body) private var columnWidth: CGFloat = 72
+    @ScaledMetric(relativeTo: .headline) private var roundColumnWidth: CGFloat = 56
 
     var body: some View {
         ScrollView([.horizontal, .vertical]) {
@@ -15,7 +34,9 @@ struct ScoreTableView: View {
                     Text("Manche")
                         .font(.caption.bold())
                         .foregroundStyle(.secondary)
-                        .frame(width: 56, alignment: .leading)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(width: roundColumnWidth, alignment: .leading)
                     ForEach(game.players) { player in
                         Text(player.name)
                             .font(.subheadline.bold())
@@ -36,7 +57,7 @@ struct ScoreTableView: View {
                             Text("\(number)")
                                 .font(.headline.monospacedDigit())
                                 .foregroundStyle(.secondary)
-                                .frame(width: 56, alignment: .leading)
+                                .frame(width: roundColumnWidth, alignment: .leading)
                             ForEach(game.players) { player in
                                 ScoreCell(entry: round?.entries[player.id], roundNumber: number)
                                     .frame(width: columnWidth)
@@ -56,12 +77,15 @@ struct ScoreTableView: View {
                 HStack(spacing: 0) {
                     Text("Total")
                         .font(.headline)
-                        .frame(width: 56, alignment: .leading)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(width: roundColumnWidth, alignment: .leading)
                     ForEach(game.players) { player in
-                        let total = game.total(for: player.id)
-                        Text("\(total)")
+                        Text("\(game.total(for: player.id))")
                             .font(.title3.bold().monospacedDigit())
-                            .foregroundStyle(isLeader(player) ? Color.accentColor : .primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .foregroundStyle(game.isLeader(player) ? Color.accentColor : .primary)
                             .frame(width: columnWidth)
                     }
                 }
@@ -69,18 +93,64 @@ struct ScoreTableView: View {
                 .padding(.horizontal, 4)
             }
             .padding(.horizontal, 4)
-
+        }
+        .safeAreaInset(edge: .bottom) {
             if game.rounds.contains(where: \.isComplete) {
                 Text("Touchez une manche jouée pour la corriger.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
                     .padding()
+                    .background(.bar)
             }
         }
     }
+}
 
-    private func isLeader(_ player: Player) -> Bool {
-        game.rounds.contains(where: \.isComplete) && game.standings.first?.total == game.total(for: player.id)
+/// The same scores as a list of rounds, for accessibility text sizes.
+private struct ScoreList: View {
+    let game: Game
+
+    var body: some View {
+        List {
+            Section("Total") {
+                ForEach(game.standings, id: \.player.id) { row in
+                    HStack {
+                        Text(row.player.name)
+                        Spacer()
+                        Text("\(row.total)")
+                            .bold()
+                            .monospacedDigit()
+                            .foregroundStyle(game.isLeader(row.player) ? Color.accentColor : .primary)
+                    }
+                }
+            }
+
+            ForEach(game.rounds.filter(\.isComplete), id: \.number) { round in
+                Section {
+                    ForEach(game.players) { player in
+                        if let entry = round.entries[player.id], let score = entry.score(roundNumber: round.number),
+                           let tricks = entry.tricks {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(player.name)
+                                    Spacer()
+                                    PointsText(points: score).bold()
+                                }
+                                Text("Pari \(entry.bid) · \(tricks) pli\(tricks > 1 ? "s" : "")")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    NavigationLink("Corriger la manche \(round.number)", value: round.number)
+                } header: {
+                    Text("Manche \(round.number)")
+                }
+            }
+        }
     }
 }
 
@@ -93,16 +163,26 @@ private struct ScoreCell: View {
             VStack(spacing: 2) {
                 PointsText(points: score)
                     .font(.body.bold())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text("\(entry.bid) / \(tricks)")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Pari \(entry.bid), \(tricks) plis, \(score) points")
         } else {
             Text("–")
                 .foregroundStyle(.tertiary)
-                .frame(height: 38)
+                .frame(minHeight: 38)
         }
+    }
+}
+
+extension Game {
+    /// Whether this player has the best total (ties included), once a round has been played.
+    func isLeader(_ player: Player) -> Bool {
+        rounds.contains(where: \.isComplete) && standings.first?.total == total(for: player.id)
     }
 }

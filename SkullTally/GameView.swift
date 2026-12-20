@@ -60,21 +60,23 @@ struct GameView: View {
         case .editBids:
             if let round = game.currentRound {
                 BidsView(players: game.players, roundNumber: round.number,
-                         initialBids: round.entries.mapValues(\.bid)) {
-                    store.setBids($0)
-                    self.sheet = nil
-                }
+                         initialBids: round.entries.mapValues(\.bid),
+                         onConfirm: {
+                             store.setBids($0)
+                             self.sheet = nil
+                         },
+                         onCancel: { self.sheet = nil })
                 .navigationTitle("Modifier les paris")
-                .toolbar { cancelButton }
             }
         case .results:
             if let round = game.currentRound {
-                ResultsView(players: game.players, round: round) {
-                    store.saveResults($0)
-                    self.sheet = nil
-                }
-                .navigationTitle("Résultats de la manche \(round.number)")
-                .toolbar { cancelButton }
+                ResultsView(players: game.players, round: round,
+                            onConfirm: {
+                                store.saveResults($0)
+                                self.sheet = nil
+                            },
+                            onCancel: { self.sheet = nil })
+                .navigationTitle("Résultats")
             }
         case .table:
             ScoreTableView(game: game)
@@ -87,12 +89,6 @@ struct GameView: View {
                         Button("OK") { self.sheet = nil }
                     }
                 }
-        }
-    }
-
-    private var cancelButton: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button("Annuler") { sheet = nil }
         }
     }
 
@@ -194,11 +190,13 @@ private struct EditRoundView: View {
     var body: some View {
         if let round = game.rounds.first(where: { $0.number == number }) {
             ResultsView(players: game.players, round: round, editsBids: true,
-                        confirmTitle: "Enregistrer la correction") {
-                store.replaceRound($0)
-                dismiss()
-            }
-            .navigationTitle("Corriger la manche \(number)")
+                        confirmTitle: "Enregistrer la correction",
+                        onConfirm: {
+                            store.replaceRound($0)
+                            dismiss()
+                        },
+                        onCancel: { dismiss() })
+            .navigationTitle("Manche \(number)")
         }
     }
 }

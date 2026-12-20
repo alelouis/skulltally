@@ -4,27 +4,35 @@ import SwiftUI
 /// Tricks won and bonuses for each player, once the round is played.
 /// Tricks start at each player's bid: usually only the ones who missed need changing.
 /// With `editsBids`, bids can be changed too: that's for fixing a round already played.
+/// With `onCancel`, a Cancel button is shown; changes are never dropped without asking.
 struct ResultsView: View {
     let players: [Player]
     let editsBids: Bool
     let confirmTitle: LocalizedStringKey
     let onConfirm: (Round) -> Void
+    let onCancel: (() -> Void)?
 
+    private let initialRound: Round
     @State private var round: Round
+    @State private var confirmingDiscard = false
 
     init(players: [Player], round: Round, editsBids: Bool = false,
          confirmTitle: LocalizedStringKey = "Valider la manche",
-         onConfirm: @escaping (Round) -> Void) {
+         onConfirm: @escaping (Round) -> Void, onCancel: (() -> Void)? = nil) {
         self.players = players
         self.editsBids = editsBids
         self.confirmTitle = confirmTitle
         self.onConfirm = onConfirm
+        self.onCancel = onCancel
         var round = round
         for (id, entry) in round.entries where entry.tricks == nil {
             round.entries[id]?.tricks = entry.bid
         }
+        initialRound = round
         _round = State(initialValue: round)
     }
+
+    private var hasChanges: Bool { round != initialRound }
 
     var body: some View {
         List {
@@ -35,39 +43,29 @@ struct ResultsView: View {
 
             Section {
                 Toggle("Le Kraken a détruit un pli", isOn: krakenBinding)
-            } footer: {
-                if let message = issueMessage {
-                    Label(message, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                        .font(.subheadline)
-                }
-            }
-
-            Section {
-                Button {
-                    onConfirm(round)
-                } label: {
-                    Text(confirmTitle)
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(issueMessage != nil)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
             }
         }
-    }
-
-    private var issueMessage: String? {
-        for issue in round.issues {
-            if case let .trickTotal(taken, expected) = issue {
-                return "\(taken) pli\(taken > 1 ? "s" : "") saisi\(taken > 1 ? "s" : ""), "
-                    + "il en faut \(expected)."
+        .safeAreaInset(edge: .bottom) {
+            ConfirmBar(title: confirmTitle, isEnabled: round.issues.isEmpty, action: { onConfirm(round) }) {
+                TrickCount(round: round)
             }
         }
-        return round.issues.isEmpty ? nil : "Un nombre de plis est hors limites."
+        .interactiveDismissDisabled(hasChanges)
+        .toolbar {
+            if let onCancel {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") {
+                        if hasChanges { confirmingDiscard = true } else { onCancel() }
+                    }
+                    .confirmationDialog("Abandonner la saisie ?", isPresented: $confirmingDiscard,
+                                        titleVisibility: .visible) {
+                        Button("Abandonner la saisie", role: .destructive, action: onCancel)
+                        Button("Continuer la saisie", role: .cancel) {}
+                    }
+                }
+            }
+        }
+        .navigationBarBackButtonHidden(onCancel != nil)
     }
 
     private func entryBinding(for id: Player.ID) -> Binding<PlayerRound> {
@@ -76,6 +74,33 @@ struct ResultsView: View {
 
     private var krakenBinding: Binding<Bool> {
         Binding { round.krakenTricks > 0 } set: { round.krakenTricks = $0 ? 1 : 0 }
+    }
+}
+
+/// Tricks entered against tricks played, always in sight: the round can't be saved until they match.
+private struct TrickCount: View {
+    let round: Round
+
+    var body: some View {
+        let taken = round.entries.values.reduce(0) { $0 + ($1.tricks ?? 0) }
+        let expected = round.number - round.krakenTricks
+        let outOfRange = round.issues.contains { if case .trickTotal = $0 { false } else { true } }
+        HStack(spacing: 6) {
+            if outOfRange {
+                Label("Un nombre de plis est hors limites", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+            } else if taken == expected {
+                Label("Plis : \(taken) / \(expected)", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            } else {
+                Label("Plis : \(taken) / \(expected) · \(taken < expected ? "il en manque \(expected - taken)" : "\(taken - expected) de trop")",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+            }
+        }
+        .font(.subheadline.weight(.medium).monospacedDigit())
+        .contentTransition(.numericText())
+        .animation(.snappy, value: taken)
     }
 }
 

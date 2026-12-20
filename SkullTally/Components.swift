@@ -41,7 +41,8 @@ struct Stepper52: View {
     }
 }
 
-/// A capsule that is tapped to cycle through its values; filled while its value isn't zero.
+/// A pill that is tapped to cycle through its values; filled while its value isn't zero.
+/// At least 44 pt high (the minimum touch target); long labels wrap instead of overflowing.
 struct CycleChip: View {
     let label: String
     let isOn: Bool
@@ -51,14 +52,46 @@ struct CycleChip: View {
         Button(action: action) {
             Text(label)
                 .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 12)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 8)
+                .frame(minHeight: 44)
                 .foregroundStyle(isOn ? Color.white : Color.primary)
-                .background(isOn ? Color.accentColor : Color(.tertiarySystemFill), in: .capsule)
+                .background(isOn ? Color.accentColor : Color(.tertiarySystemFill),
+                            in: .rect(cornerRadius: 22, style: .continuous))
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// The confirm button pinned at the bottom of a long form, with a status line above it.
+struct ConfirmBar<Status: View>: View {
+    let title: LocalizedStringKey
+    let isEnabled: Bool
+    let action: () -> Void
+    @ViewBuilder let status: Status
+
+    var body: some View {
+        VStack(spacing: 10) {
+            status
+                .multilineTextAlignment(.center)
+            Button(action: action) {
+                Text(title)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(!isEnabled)
+        }
+        .padding(.horizontal)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 }
 
@@ -74,6 +107,7 @@ struct PointsText: View {
 }
 
 /// Lays its children out left to right, wrapping onto new lines.
+/// A child wider than the line is given the line's width, so its text wraps.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
 
@@ -96,7 +130,11 @@ struct FlowLayout: Layout {
         var frames: [CGRect] = []
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            var size = subview.sizeThatFits(.unspecified)
+            if size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+                size.width = min(size.width, width)
+            }
             if x > 0, x + size.width > width {
                 x = 0
                 y += rowHeight + spacing
